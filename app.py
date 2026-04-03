@@ -3,7 +3,8 @@ app.py
 ------
 Medical Image Denoising System — Main GUI Application
 
-Run with:  python app.py
+Entry point. Run with:  python app.py
+Dependencies:           pip install numpy Pillow scipy
 """
 
 import tkinter as tk
@@ -38,12 +39,24 @@ F_MONO  = ("Consolas", 10)
 F_SMALL = ("Segoe UI", 9)
 
 
-# ── Filters ───────────────────────────────────────────────────────────────────
+# ── Filter definitions ────────────────────────────────────────────────────────
 
 FILTER_META = {
-    "Median Filter": {"desc": "Best for medical images.", "recommended": True, "tag": "★ Recommended"},
-    "Gaussian Filter": {"desc": "Smooths random noise.", "recommended": False, "tag": "General use"},
-    "Salt & Pepper Filter": {"desc": "Noise simulation + removal.", "recommended": False, "tag": "Demo"},
+    "Median Filter": {
+        "desc": "Replaces each pixel with the median of its 3×3 neighbourhood.",
+        "recommended": True,
+        "tag": "★ Recommended for X-rays",
+    },
+    "Gaussian Filter": {
+        "desc": "Smooths noise using Gaussian averaging.",
+        "recommended": False,
+        "tag": "Good for general noise",
+    },
+    "Salt & Pepper Filter": {
+        "desc": "Adds and removes salt-and-pepper noise.",
+        "recommended": False,
+        "tag": "Demonstration filter",
+    },
 }
 
 FILTER_FN = {
@@ -53,7 +66,7 @@ FILTER_FN = {
 }
 
 
-# ── App ───────────────────────────────────────────────────────────────────────
+# ── Application ───────────────────────────────────────────────────────────────
 
 class App(tk.Tk):
 
@@ -61,14 +74,15 @@ class App(tk.Tk):
         super().__init__()
         self.title("Medical Image Denoising System")
         self.configure(bg=BG)
-        self.geometry("1100x800")
+        self.geometry("1160x820")
 
-        self.original_img = None
-        self.denoised_img = None
+        self.original_img    = None
+        self.denoised_img    = None
         self.selected_filter = tk.StringVar(value="Median Filter")
-        self._metrics = {}
-        self._elapsed = 0.0
-        self._filename = ""
+        self._filename       = ""
+        self._elapsed        = 0.0
+        self._metrics        = {}
+        self._diagnosis_text = ""
 
         self._build_styles()
         self._show_menu()
@@ -84,34 +98,34 @@ class App(tk.Tk):
     def _show_menu(self):
         self._clear()
 
-        frame = tk.Frame(self, bg=BG)
-        frame.pack(fill="both", expand=True, padx=40, pady=40)
+        root = tk.Frame(self, bg=BG)
+        root.pack(fill="both", expand=True)
 
-        tk.Label(frame, text="Choose Filter", font=F_TITLE, bg=BG, fg=TEXT).pack(anchor="w")
+        tk.Label(root, text="Choose a Filter", font=F_TITLE,
+                 bg=BG, fg=TEXT).pack(pady=20)
 
         for name in FILTER_META:
-            tk.Radiobutton(
-                frame, text=name, variable=self.selected_filter,
-                value=name, bg=BG, fg=TEXT, selectcolor=SURFACE
-            ).pack(anchor="w", pady=4)
+            tk.Radiobutton(root, text=name,
+                           variable=self.selected_filter,
+                           value=name,
+                           bg=BG, fg=TEXT,
+                           selectcolor=SURFACE).pack(anchor="w", padx=40)
 
-        tk.Button(
-            frame, text="Upload Image & Denoise",
-            bg=ACCENT, fg="black", command=self._upload
-        ).pack(pady=20)
+        tk.Button(root, text="Upload Image & Denoise",
+                  bg=ACCENT, fg="black",
+                  command=self._upload).pack(pady=20)
 
-    # ── PIPELINE ─────────────────────────────────────────────────────────────
+    # ── Upload & pipeline ─────────────────────────────────────────────────────
 
     def _upload(self):
-        path = filedialog.askopenfilename()
-        if not path:
+        paths = filedialog.askopenfilenames()
+        if not paths:
             return
-
         try:
-            self.original_img = np.array(Image.open(path).convert("L"))
-            self._filename = os.path.basename(path)
+            self.original_img = np.array(Image.open(paths[0]).convert("L"))
+            self._filename = os.path.basename(paths[0])
         except Exception as e:
-            messagebox.showerror("Error", str(e))
+            messagebox.showerror("Load Error", str(e))
             return
 
         self._show_progress()
@@ -119,7 +133,8 @@ class App(tk.Tk):
 
     def _show_progress(self):
         self._clear()
-        tk.Label(self, text="Processing...", bg=BG, fg=TEXT, font=F_TITLE).pack(pady=50)
+        tk.Label(self, text="Processing…", font=F_TITLE,
+                 bg=BG, fg=TEXT).pack(pady=100)
 
     def _pipeline(self):
         try:
@@ -151,13 +166,14 @@ class App(tk.Tk):
         frame = tk.Frame(self, bg=BG)
         frame.pack(fill="both", expand=True, padx=20, pady=20)
 
-        tk.Label(frame, text="Results", font=F_TITLE, bg=BG, fg=TEXT).pack()
+        tk.Label(frame, text="Results", font=F_TITLE,
+                 bg=BG, fg=TEXT).pack()
 
         row = tk.Frame(frame, bg=BG)
         row.pack()
 
-        self._img_panel(row, self.original_img, "Original")
-        self._img_panel(row, self.denoised_img, "Denoised")
+        self._img_panel(row, self.original_img, "Original Image")
+        self._img_panel(row, self.denoised_img, "Denoised Output")
 
         self._metrics_section(frame)
 
@@ -167,15 +183,15 @@ class App(tk.Tk):
 
         tk.Label(card, text=title, bg=SURFACE, fg=TEXT).pack()
 
-        img = Image.fromarray(arr)
-        img.thumbnail((300, 300))
-        photo = ImageTk.PhotoImage(img)
+        pil = Image.fromarray(arr.astype(np.uint8))
+        pil.thumbnail((400, 350))
+        photo = ImageTk.PhotoImage(pil)
 
-        lbl = tk.Label(card, image=photo)
+        lbl = tk.Label(card, image=photo, bg=SURFACE)
         lbl.image = photo
         lbl.pack()
 
-    # ── METRICS ──────────────────────────────────────────────────────────────
+    # ── Metrics ──────────────────────────────────────────────────────────────
 
     def _metrics_section(self, parent):
         m = self._metrics
@@ -183,35 +199,50 @@ class App(tk.Tk):
         text = (
             f"PSNR: {m['psnr']:.2f} dB\n"
             f"SSIM: {m['ssim']:.4f}\n"
-            f"Noise Reduction: {m['nr']:.1f}%\n"
-            f"Sharpness Change: {m['sharp']:.1f}%\n"
+            f"Noise Removed: {m['nr']:.1f}%\n"
+            f"Sharpness: {m['sharp']:.1f}%\n"
             f"Time: {self._elapsed:.3f}s"
         )
 
-        tk.Label(parent, text=text, bg=BG, fg=TEXT, font=F_BODY).pack(pady=10)
+        tk.Label(parent, text=text, font=F_BODY,
+                 bg=BG, fg=TEXT).pack(pady=10)
 
-        # ✅ Disclaimer (kept)
+        note = self._process_note()
+        tk.Label(parent, text=note, font=F_SMALL,
+                 bg=BG, fg=MUTED, wraplength=900,
+                 justify="left").pack()
+
+        # Disclaimer banner
         disc = tk.Frame(parent, bg="#1a1030")
         disc.pack(fill="x", pady=10)
 
         tk.Label(
             disc,
-            text="⚠ This analysis is for educational purposes only. "
-                 "It is NOT medical advice. Consult a qualified doctor.",
+            text="⚠  This analysis is for educational and demonstration purposes only. "
+                 "It does not constitute medical advice. Always consult a qualified physician.",
+            font=F_SMALL,
             bg="#1a1030",
             fg=AI_COL,
-            wraplength=800,
+            wraplength=860,
             justify="left"
-        ).pack(padx=10, pady=8)
+        ).pack(padx=12, pady=8)
 
-    # ── HELPERS ──────────────────────────────────────────────────────────────
+    def _process_note(self):
+        m = self._metrics
+        f = self.selected_filter.get()
+        return (f"{f} achieved PSNR of {m['psnr']:.1f} dB. "
+                f"SSIM is {m['ssim']:.3f}. "
+                f"{m['nr']:.1f}% noise removed. "
+                f"Sharpness change {m['sharp']:+.1f}%.")
+
+    # ── Helpers ──────────────────────────────────────────────────────────────
 
     def _clear(self):
         for w in self.winfo_children():
             w.destroy()
 
 
-# ── ENTRY ────────────────────────────────────────────────────────────────────
+# ── Entry point ───────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
     app = App()
