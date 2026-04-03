@@ -26,7 +26,8 @@ from PIL import Image
 import io
 
 # ── Paste your Groq API key here ──────────────────────────────────────────────
-API_KEY = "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"
+import os
+api_key = os.getenv("GROQ_API_KEY")
 # ─────────────────────────────────────────────────────────────────────────────
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
